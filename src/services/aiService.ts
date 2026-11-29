@@ -251,6 +251,14 @@ export async function generateQuizFromMaterial(params: {
 }): Promise<{ result: QuizGenerationResult; apiError?: string }> {
   const { subject, topic, material, questionCount } = params;
 
+  if (material && !material.extractedText?.trim()) {
+    const msg = `The selected file "${material.fileName}" has no extracted text. Open it in Learning Library and extract/re-upload it before generating a source-grounded quiz.`;
+    return {
+      apiError: msg,
+      result: { mode: 'unavailable', modelLabel: 'Source text unavailable', statusMessage: msg, questions: [] },
+    };
+  }
+
   const response = await postApiJson<
     {
       subjectId: string;
@@ -307,7 +315,7 @@ export async function generateQuizFromMaterial(params: {
       mode: 'live_gemini',
       modelLabel: response.data.modelLabel ?? 'Gemini 4 Hydrogen (Server-Side API)',
       statusMessage: material
-        ? `Generated ${response.data.questions.length} questions grounded in "${material.fileName}".`
+        ? `Generated ${response.data.questions.length} questions with source evidence verified against "${material.fileName}". Review the cited excerpts after the quiz.`
         : `Generated ${response.data.questions.length} questions for "${topic.title}".`,
       questions: response.data.questions,
     },

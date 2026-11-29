@@ -138,7 +138,8 @@ export function QuizzesPage() {
 
   useEffect(() => {
     if (topicMaterials.length > 0) {
-      const withText = topicMaterials.find((m) => Boolean(m.extractedText));
+      const withText = topicMaterials.find((m) => m.topicId === activeTopic?.id && Boolean(m.extractedText))
+        ?? topicMaterials.find((m) => Boolean(m.extractedText));
       setSelectedMaterialId(withText?.id ?? topicMaterials[0].id);
     } else {
       setSelectedMaterialId('');
@@ -922,6 +923,12 @@ export function QuizzesPage() {
                         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                           Explanation: {q.explanation}
                         </p>
+                        {q.sourceQuote && (
+                          <blockquote className="border-l-2 border-blue-500 pl-3 text-xs text-slate-600 dark:text-slate-400">
+                            <span className="font-medium text-blue-700 dark:text-blue-300">Source evidence:</span>{' '}
+                            “{q.sourceQuote}”
+                          </blockquote>
+                        )}
                       </div>
                     );
                   })}

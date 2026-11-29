@@ -95,6 +95,8 @@ export interface QuizQuestion {
   difficulty: 'easy' | 'medium' | 'hard';
   origin?: 'sample' | 'gemini_generated';
   sourceMaterialId?: string;
+  /** Exact excerpt validated against selected learning material; absent for sample/topic-only questions. */
+  sourceQuote?: string;
 }
 
 export interface QuizGenerationResult {

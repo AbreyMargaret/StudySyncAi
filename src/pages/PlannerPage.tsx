@@ -55,9 +55,20 @@ export function PlannerPage() {
     () => latestWellness?.availableMinutesToday ?? 120
   );
   const [targetExamDate, setTargetExamDate] = useState<string>(soonestExam);
-  const [expandedExplainId, setExpandedExplainId] = useState<string | null>(
-    null
-  );
+  const [expandedExplainIds, setExpandedExplainIds] =
+   useState<Set<string>>(() => new Set());
+  const toggleExplanation = (id: string) => {
+    setExpandedExplainIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) {
+         next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
   const [syncNotice, setSyncNotice] = useState<string>('');
 
   // Rescue Mode controls
@@ -361,7 +372,7 @@ export function PlannerPage() {
               <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
                 {activePlan.tasks.map((task) => {
                   const isBreak = task.taskType === 'break';
-                  const isExpanded = expandedExplainId === task.id;
+                  const isExpanded = expandedExplainIds.has(task.id);
                   const isCompleted = task.status === 'completed';
                   const isMissed = task.status === 'missed';
 
@@ -460,9 +471,10 @@ export function PlannerPage() {
 
                           <button
                             type="button"
-                            onClick={() =>
-                              setExpandedExplainId(isExpanded ? null : task.id)
-                            }
+                            onClick={() => toggleExplanation(task.id)}
+                            aria-expanded={isExpanded}
+
+
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors whitespace-nowrap"
                           >
                             <HelpCircle className="w-3.5 h-3.5" />
@@ -559,6 +571,27 @@ export function PlannerPage() {
                 <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   Current Study Blocks (mark status before recalculating):
                 </p>
+                <div className="flex justify-end gap-3 mb-4">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedExplainIds(
+                        new Set(activePlan.tasks.map((task) => task.id))
+                      )
+                    }
+                    className="text-sm text-blue-400 hover:text-blue-300"
+                  >
+                    Expand All
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandedExplainIds(new Set())}
+                    className="text-sm text-slate-400 hover:text-slate-200"
+                  >
+                    Collapse All
+                  </button>
+                </div>
                 <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
                   {activePlan.tasks
                     .filter((t) => t.taskType !== 'break')

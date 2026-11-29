@@ -12,7 +12,6 @@ import {
   Legend,
   Line,
   LineChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -192,10 +191,13 @@ export function AnalyticsPage() {
               </p>
             </div>
           </div>
-          <div className="h-72 pt-4">
+          <div className="h-72 w-full min-w-0 pt-4">
             {confidenceChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={confidenceChartData}>
+              <BarChart
+                data={confidenceChartData}
+                responsive
+                style={{ width: '100%', height: 260 }}
+              >
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
                   <XAxis
                     dataKey="name"
@@ -227,8 +229,7 @@ export function AnalyticsPage() {
                     fill="#2563EB"
                     radius={[4, 4, 0, 0]}
                   />
-                </BarChart>
-              </ResponsiveContainer>
+             </BarChart>
             ) : (
               <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
                 Complete at least one quiz to visualize confidence vs. accuracy.
@@ -250,10 +251,13 @@ export function AnalyticsPage() {
               </p>
             </div>
           </div>
-          <div className="h-72 pt-4">
+          <div className="h-72 w-full min-w-0 pt-4">
             {timelineChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={timelineChartData}>
+              <LineChart
+                data={timelineChartData}
+                responsive
+                style={{ width: '100%', height: 260 }}
+              >
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
                   <XAxis
                     dataKey="attempt"
@@ -290,8 +294,8 @@ export function AnalyticsPage() {
                     strokeDasharray="4 4"
                     dot={{ r: 3 }}
                   />
-                </LineChart>
-              </ResponsiveContainer>
+              </LineChart>
+
             ) : (
               <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
                 Quiz trend data will appear after completing assessments.
