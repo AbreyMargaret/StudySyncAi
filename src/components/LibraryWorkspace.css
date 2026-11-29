@@ -1,0 +1,102 @@
+/* Phase 5: per-subject navigation; retains Hania's StudySync visual tokens. */
+/* Scope Library redesign to Hania's existing StudySync visual tokens. */
+.lib4-root { display: grid; gap: 26px; min-width: 0; }
+.lib4-root .lib4-subject-header { margin: 4px 0 -9px; }
+.lib4-subject-grid { margin: 0 0 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); }
+.lib4-subject-card { min-width: 0; }
+.lib4-subject-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 18px; }
+.lib4-inline { padding: 2px 0; border: none; background: transparent; color: var(--blue); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.lib4-inline:hover { text-decoration: underline; }
+.lib4-danger-link { color: #ef9292; }
+.lib4-topic-block { margin-top: 2px; }
+.lib4-topic-block .ssi-panel { margin: 0; }
+.lib4-root .panel { min-width: 0; }
+.lib4-editor, .lib4-delete-confirm, .lib4-uploader, .lib4-materials, .lib4-recents, .lib4-archived { padding: 24px; }
+.lib4-root h2 { font-family: 'Plus Jakarta Sans', sans-serif; }
+.lib4-root .lib4-form-grid, .lib4-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 15px; }
+.lib4-root label { display: grid; align-content: start; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lib4-root input:not([type=file]), .lib4-root select { width: 100%; min-width: 0; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; }
+.lib4-root input:focus-visible, .lib4-root select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lib4-form-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.lib4-editor > h2, .lib4-delete-confirm > h2, .lib4-uploader > h2 { margin: 0 0 15px; font-size: 16px; }
+.lib4-delete-confirm { border-color: #be7777; }
+.lib4-delete-confirm p { color: var(--muted); }
+.lib4-archived summary { color: var(--text); cursor: pointer; font-weight: 600; }
+.lib4-archive-list { display: grid; gap: 12px; margin-top: 15px; }
+.lib4-archive-list > div { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+.lib4-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.lib4-heading h2 { font-size: 16px; margin: 0 0 7px; }
+.lib4-heading p { margin: 0; }
+.lib4-material-list { display: grid; gap: 11px; margin-top: 20px; }
+.lib4-material-row { display: flex; gap: 13px; padding: 15px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.lib4-file-icon { align-self: flex-start; background: #3d56942a; border-radius: 7px; padding: 7px; color: var(--blue); }
+.lib4-material-info { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.lib4-material-info strong { color: var(--text); overflow-wrap: anywhere; }
+.lib4-material-info span, .lib4-muted, .lib4-storage-note { color: var(--muted); font-size: 12px; }
+.lib4-material-info details { color: var(--blue); font-size: 12px; }
+.lib4-material-info summary { cursor: pointer; }
+.lib4-material-info details p { margin: 9px 0; }
+.lib4-material-actions { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.lib4-uploader .panel-description { margin-bottom: 17px; }
+.lib4-upload-fields { margin-bottom: 14px; }
+.lib4-file-picker { margin-top: 12px; padding: 15px; border: 1px dashed var(--line); border-radius: 9px; }
+.lib4-file-picker input { display: block; max-width: 100%; color: var(--text); font-weight: 400; }
+.lib4-storage-note { margin: 18px 0 0; line-height: 1.7; }
+.lib4-recent-list { display: grid; gap: 10px; }
+.lib4-recent-item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.lib4-recent-item .small-icon { flex-shrink: 0; }
+.lib4-recent-item h3 { font-size: 13px; }
+.lib4-notice { padding: 15px; border: 1px solid var(--blue); border-radius: 9px; background: var(--panel); color: var(--text); font-size: 13px; }
+@media (max-width:700px) { .lib4-editor, .lib4-delete-confirm, .lib4-uploader, .lib4-materials, .lib4-recents, .lib4-archived { padding: 16px; } .lib4-material-row { flex-wrap: wrap; } .lib4-material-actions { width: 100%; justify-content: flex-start; } .lib4-root .section-toolbar { flex-wrap: wrap; } }
+
+/* Subject directory is searchable and paginated; no infinite vertical wall of cards. */
+.lib5-root { gap: 23px; }
+.lib5-root .lib5-toolbar-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.lib5-search-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.lib5-search-row label { white-space:nowrap; }
+.lib5-search-row input { flex:1; min-width:min(240px,100%); max-width:540px; }
+.lib5-search-row span { color:var(--muted); font-size:12px; }
+.lib5-subject-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,275px),1fr)); }
+.lib5-pagination { margin-top:14px; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:16px; color:var(--muted); font-size:12px; }
+.lib5-pagination .button { padding:8px 16px; }
+.lib5-quick-tip { display:flex; justify-content:space-between; align-items:center; gap:15px; padding:20px 24px; }
+.lib5-quick-tip p { color:var(--muted); margin:4px 0 0; font-size:12px; }
+.lib5-breadcrumb { display:flex; gap:12px; align-items:center; color:var(--muted); font-size:13px; }
+.lib5-breadcrumb strong { font-weight:600; color:var(--text); }
+.lib5-folder-header { display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap; padding:24px; }
+.lib5-folder-header h2 { font-size:24px; margin:4px 0 7px; }
+.lib5-folder-header p { color:var(--muted); margin:0; }
+.lib5-eyebrow { font-size:10px; letter-spacing:1.5px; color:var(--blue) !important; font-weight:700; }
+.lib5-topics { padding:17px 20px; }
+.lib5-topics > summary { color:var(--text); cursor:pointer; font-weight:700; font-size:14px; }
+.lib5-topics .lib4-topic-block { margin-top:16px; }
+.lib5-root .lib5-topics .ssi-panel { border:none; padding:2px 0; background:transparent; }
+.lib5-root .lib4-material-row .lib4-material-info button { justify-self:start; }
+.lib5-reader { border:1px solid var(--line); border-radius:10px; margin-top:20px; padding:20px; background:var(--bg); min-width:0; }
+.lib5-reader-head { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; }
+.lib5-reader-head h3 { overflow-wrap:anywhere; margin:3px 0; font-size:18px; }
+.lib5-reader-head p { color:var(--muted); margin:3px 0 12px; font-size:12px; }
+.lib5-reader-content { white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; line-height:1.75; background:var(--panel); padding:19px; border:1px solid var(--line); border-radius:9px; max-height:470px; overflow:auto; color:var(--text); font-size:13px; }
+@media(max-width:700px) { .lib5-folder-header,.lib5-quick-tip { padding:17px; align-items:stretch; } .lib5-quick-tip { flex-direction:column; } .lib5-root .lib5-toolbar-buttons .button { flex:1; } }
+/* Folder already determines the subject: hide TopicManager's redundant subject selector. */
+.lib5-topics .ssi-panel > .ssi-label { display: none; }
+.lib5-root input[readonly] { opacity:.8; cursor:default; }
+
+/* Phase 6 — Topics contain study notes, visible concept tags, and quiz shortcuts. */
+.lib6-topic-list { display:grid; gap:14px; }
+.lib6-topic-card { display:grid; gap:11px; }
+.lib6-topic-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:9px; }
+.lib6-topic-card p { margin:0; }
+.lib6-topic-meta { color:var(--muted); font-size:12px; }
+.lib6-tag-list { display:flex; flex-wrap:wrap; gap:7px; }
+.lib6-tag { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; padding:4px 9px; background:var(--panel); color:var(--text); font-size:11px; }
+.lib6-topic-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.lib6-topic-actions .button { padding:8px 12px; font-size:12px; }
+.lib6-note-form { display:grid; gap:13px; padding:16px; border:1px solid var(--line); border-radius:9px; background:var(--panel); }
+.lib6-note-form .ssi-label { display:grid; gap:6px; }
+.lib6-note-form .button { justify-self:start; }
+.lib4-root .lib6-assign-topic { justify-self:start; width:min(100%,260px); color:var(--muted); font-size:11px; }
+.lib4-root .lib6-assign-topic select { padding:7px 10px; font-size:12px; }
+.lib5-topics .ssi-section-head > div { display:none; }
+.lib5-topics .ssi-section-head { justify-content:flex-end; }
+@media(max-width:700px) { .lib6-topic-actions .button { width:100%; } }

@@ -44,6 +44,7 @@ export function PlannerPage() {
     // Only choose upcoming dates as planner defaults; ignore missing/past exams.
     const today = new Date().toLocaleDateString('en-CA');
     return state.subjects
+      .filter(subject => !subject.archivedAt)
       .map((subject) => subject.examDate)
       .filter((examDate) => examDate && examDate >= today)
       .sort()[0] ?? today;

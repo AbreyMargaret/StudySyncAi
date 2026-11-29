@@ -240,7 +240,7 @@ export async function processUploadedLearningFile(params: {
     extractedTopics,
     mediaDurationSeconds,
     isSampleData: false,
-    r2ObjectKey: `uploads/${subjectId}/${Date.now()}-${file.name.replace(/\s+/g, '_')}`,
+    // No r2ObjectKey yet: original file bytes are not stored in Cloudflare R2.
   };
 
   return { material };

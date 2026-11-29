@@ -49,8 +49,8 @@ export function QuizzesPage() {
   // Ensure selectedSubjectId and selectedTopicId stay valid
   const activeSubject = useMemo(
     () =>
-      state.subjects.find((s) => s.id === selectedSubjectId) ??
-      state.subjects[0] ??
+      state.subjects.find((s) => !s.archivedAt && s.id === selectedSubjectId) ??
+      state.subjects.find((s) => !s.archivedAt) ??
       null,
     [state.subjects, selectedSubjectId]
   );
@@ -355,7 +355,7 @@ export function QuizzesPage() {
               }}
               className="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
             >
-              {state.subjects.map((s) => (
+              {state.subjects.filter(s => !s.archivedAt).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.code} · {s.name}
                 </option>

@@ -4,14 +4,19 @@ import { generateQuizFromMaterial } from '../services/aiService';
 import type { ConfidenceAssessment, QuizAttempt, QuizQuestion, Topic } from '../types/studysync';
 
 /** These panels use Hania's .panel and .button classes plus a small matching CSS layer. */
-export function TopicManager() {
-  const { state, addTopic, selectedSubjectId, setSelectedSubjectId } = useStudySync();
-  const subjectId = state.subjects.some((s) => s.id === selectedSubjectId)
+export function TopicManager({ onViewTopic }: { onViewTopic?: (topicId: string) => void } = {}) {
+  const {
+    state, addTopic, addMaterial, questionsBank, navigateToQuizForTopic,
+    selectedSubjectId, setSelectedSubjectId,
+  } = useStudySync();
+  const activeSubjects = state.subjects.filter(s => !s.archivedAt);
+  const subjectId = activeSubjects.some(s => s.id === selectedSubjectId)
     ? selectedSubjectId
-    : state.subjects[0]?.id ?? '';
+    : activeSubjects[0]?.id ?? '';
   const [showForm, setShowForm] = useState(false);
+  const [noteTopicId, setNoteTopicId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
-  const topics = state.topics.filter((t) => t.subjectId === subjectId);
+  const topics = state.topics.filter(t => t.subjectId === subjectId);
 
   function createTopic(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,14 +24,12 @@ export function TopicManager() {
     const data = new FormData(event.currentTarget);
     const title = String(data.get('title') ?? '').trim();
     if (!title) return;
-    if (topics.some((t) => t.title.toLowerCase() === title.toLowerCase())) {
+    if (topics.some(t => t.title.toLowerCase() === title.toLowerCase())) {
       setNotice('That topic already exists under this subject.');
       return;
     }
-    const concepts = String(data.get('concepts') ?? '')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean);
+    const concepts = String(data.get('concepts') ?? '').split(',')
+      .map(value => value.trim()).filter(Boolean);
     addTopic({
       subjectId,
       title,
@@ -36,7 +39,35 @@ export function TopicManager() {
       estimatedStudyMinutes: Number(data.get('minutes')) || 30,
     });
     setShowForm(false);
-    setNotice(`Added topic: ${title}`);
+    setNotice(`Added topic: ${title}. You can now attach notes or files to it.`);
+  }
+
+  function addNoteForTopic(event: FormEvent<HTMLFormElement>, topic: Topic) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get('title') ?? '').trim();
+    const body = String(data.get('body') ?? '').trim();
+    if (!title || !body) {
+      setNotice('Enter a title and note text.');
+      return;
+    }
+    addMaterial({
+      id: `mat-topic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      subjectId: topic.subjectId,
+      topicId: topic.id,
+      fileName: title,
+      format: 'txt',
+      fileSizeBytes: new Blob([body]).size,
+      uploadedAt: new Date().toISOString(),
+      processingStatus: 'parsed_client',
+      processingNote: 'Pasted notes linked to a specific topic.',
+      extractedText: body,
+      extractedTopics: [topic.title],
+      isSampleData: false,
+    });
+    setNoteTopicId(null);
+    setNotice(`Saved “${title}” under ${topic.title}.`);
+    onViewTopic?.(topic.id);
   }
 
   return (
@@ -44,35 +75,57 @@ export function TopicManager() {
       <div className="ssi-section-head">
         <div>
           <h2>Topics & knowledge areas <span className="count-badge">{topics.length}</span></h2>
-          <p className="panel-description">Organize each subject into topics for quizzes and adaptive study plans.</p>
+          <p className="panel-description">Organize your subject into topics, notes and quiz practice.</p>
         </div>
-        {subjectId && <button className="button primary" type="button" onClick={() => setShowForm((v) => !v)}>
+        {subjectId && <button className="button primary" type="button" onClick={() => setShowForm(v => !v)}>
           {showForm ? 'Cancel' : '+ Add topic'}
         </button>}
       </div>
-      {state.subjects.length > 0 ? <>
+      {activeSubjects.length > 0 ? <>
         <label className="ssi-label">Subject
-          <select className="ssi-input" value={subjectId} onChange={(e) => {setSelectedSubjectId(e.target.value); setNotice('');}}>
-            {state.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <select className="ssi-input" value={subjectId} onChange={e => {setSelectedSubjectId(e.target.value);setNotice('');setNoteTopicId(null);}}>
+            {activeSubjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         {showForm && <form className="ssi-form" onSubmit={createTopic}>
-          <label className="ssi-label">Topic title <input className="ssi-input" name="title" placeholder="e.g. Classes and Objects" required maxLength={100}/></label>
+          <label className="ssi-label">Topic title <input className="ssi-input" name="title" placeholder="e.g. Cognitive Psychology" required maxLength={100}/></label>
           <label className="ssi-label">Summary <textarea className="ssi-input" name="summary" rows={2} placeholder="What will this topic cover?"/></label>
-          <label className="ssi-label">Key concepts (comma-separated) <input className="ssi-input" name="concepts" placeholder="class, object, constructor"/></label>
+          <label className="ssi-label">Key concepts / tags (comma-separated) <input className="ssi-input" name="concepts" placeholder="memory, attention, perception"/></label>
           <div className="ssi-fields">
             <label className="ssi-label">Difficulty <select className="ssi-input" name="difficulty" defaultValue="introductory"><option value="introductory">Introductory</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
             <label className="ssi-label">Study minutes <input className="ssi-input" type="number" min={15} max={240} defaultValue={30} name="minutes"/></label>
           </div>
           <button className="button primary" type="submit">Save topic</button>
         </form>}
-        {topics.length ? <div className="ssi-topic-list">
-          {topics.map((topic) => <div className="ssi-topic" key={topic.id}>
-            <strong>{topic.title}</strong>
-            <span>{topic.difficulty} · {topic.estimatedStudyMinutes} min</span>
-            {topic.summary && <p>{topic.summary}</p>}
-          </div>)}
-        </div> : <p className="ssi-hint">No topics yet. Add one so quiz results and the study planner can track knowledge by topic.</p>}
+        {topics.length ? <div className="ssi-topic-list lib6-topic-list">
+          {topics.map(topic => {
+            const materialCount = state.materials.filter(m => m.topicId === topic.id).length;
+            const questionCount = questionsBank.filter(q => q.topicId === topic.id && q.subjectId === topic.subjectId).length;
+            return <article className="ssi-topic lib6-topic-card" key={topic.id}>
+              <div className="lib6-topic-title"><strong>{topic.title}</strong><span>{topic.difficulty} · {topic.estimatedStudyMinutes} min</span></div>
+              {topic.summary && <p>{topic.summary}</p>}
+              <div className="lib6-tag-list" aria-label="Key concepts">
+                {topic.keyConcepts.map((tag, i) => <span key={`${tag}-${i}`} className="lib6-tag">{tag}</span>)}
+              </div>
+              <p className="lib6-topic-meta">{materialCount} notes/files · {questionCount} quiz questions</p>
+              <div className="lib6-topic-actions">
+                <button className="button secondary" type="button" onClick={() => {setNoteTopicId(noteTopicId === topic.id ? null : topic.id);setNotice('');}}>
+                  {noteTopicId === topic.id ? 'Cancel note' : '+ Add note to topic'}
+                </button>
+                {onViewTopic && <button className="button secondary" type="button" onClick={() => onViewTopic(topic.id)}>View topic materials</button>}
+                <button className="button secondary" type="button" onClick={() => navigateToQuizForTopic(topic.subjectId, topic.id)}>
+                  {questionCount ? 'Practice quiz' : 'Generate / practice quiz'}
+                </button>
+              </div>
+              {noteTopicId === topic.id && <form className="lib6-note-form" onSubmit={e => addNoteForTopic(e, topic)}>
+                <p>New note for <strong>{topic.title}</strong>. It will appear under this topic in Notes & Files.</p>
+                <label className="ssi-label">Note title <input className="ssi-input" name="title" maxLength={100} required placeholder="e.g. Chapter 1 — Memory"/></label>
+                <label className="ssi-label">Your study notes <textarea className="ssi-input" name="body" rows={5} maxLength={12000} required placeholder="Write or paste content for this topic…"/></label>
+                <button className="button primary" type="submit">Save note under {topic.title}</button>
+              </form>}
+            </article>;
+          })}
+        </div> : <p className="ssi-hint">No topics yet. Add one, attach notes to it, and generate quiz questions for that topic.</p>}
       </> : <p className="ssi-hint">Add a subject first, then create its topics here.</p>}
       {notice && <p className="ssi-message" role="status">{notice}</p>}
     </section>

@@ -1,0 +1,11 @@
+.lib5-recent-panel { margin-top: 24px; }
+.lib5-recent-heading { margin-bottom: 14px; }
+.lib5-activity-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+.lib5-activity-items li { display:flex; align-items:center; gap:12px; padding:12px 0; border-top: 1px solid var(--line); min-width:0; }
+.lib5-activity-items li > div { min-width:0; flex:1; }
+.lib5-activity-items li strong { display:block; overflow-wrap:anywhere; font-size:13px; }
+.lib5-activity-items li p { color:var(--muted); margin:3px 0 0; font-size:12px; }
+.lib5-activity-items li time { color:var(--muted); white-space:nowrap; font-size:11px; }
+.lib5-activity-marker { flex:0 0 29px; height:29px; border-radius:8px; display:grid; place-items:center; background:#3d56942a; color:var(--blue); }
+.lib5-activity-empty { color:var(--muted); padding:15px 0; font-size:13px; }
+@media (max-width:620px) { .lib5-activity-items li { flex-wrap:wrap; } .lib5-activity-items li time { width:100%; padding-left:41px; } }

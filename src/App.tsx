@@ -1,8 +1,10 @@
-import { TopicManager, QuizWorkspace } from './components/StudySyncIntegration';
+import { QuizWorkspace } from './components/StudySyncIntegration';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { QuizzesPage } from './pages/QuizzesPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { WellnessPage } from './pages/WellnessPage';
+import { LibraryWorkspace } from './components/LibraryWorkspace';
+import { RecentActivityPanel } from './components/RecentActivityPanel';
 import type { NavigationSection } from './types/studysync';
 import './StudySyncIntegration.css';
 
@@ -257,12 +259,12 @@ export default function App() {
   const modalRef = useRef<HTMLElement>(null);
   const [notifications, setNotifications] = useState(false);
   
-  const { state, activeSection, setActiveSection, toggleTheme, updateStudyTaskStatus, addSubject: addStoredSubject, addMaterial: addStoredMaterial, removeMaterial: removeStoredMaterial } = useStudySync();
+  const { state, selectedSubjectId, activeSection, setActiveSection, toggleTheme, updateStudyTaskStatus, addSubject: addStoredSubject, addMaterial: addStoredMaterial, removeMaterial: removeStoredMaterial } = useStudySync();
   const light = state.theme === 'light';
   // Keep the original Studio pages' internal links in sync with Hania's sidebar.
   useEffect(() => { setPage(activeSection); setMobileNav(false); }, [activeSection]);
 
-  const subjects = state.subjects.map((subject) => ({
+  const subjects = state.subjects.filter((subject) => !subject.archivedAt).map((subject) => ({
    ...subject,
    exam: subject.examDate,
   }));
@@ -842,103 +844,10 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
                 </section>
                 {wellness}
               </div>
+              <RecentActivityPanel onOpenLibrary={() => navigate("library")} />
             </>
           )}
-          {page === "library" && (
-            <>
-              <div className="section-toolbar">
-                <h2>
-                  Your subjects <span className="count-badge">{subjects.length}</span>
-                </h2>
-                <div>
-                  <button className="button secondary" onClick={() => setModal("subject")}>
-                    <Icon name="plus" size={16} />
-                    Add subject
-                  </button>
-                  <button className="button primary" onClick={() => setModal("material")}>
-                    <Icon name="plus" size={16} />
-                    Add material
-                  </button>
-                </div>
-              </div>
-              {subjects.length ? (
-                <div className="subject-grid">
-                  {subjects.map((subject, index) => (
-                    <section className="panel subject-card" key={`${subject.name}-${index}`}>
-                      <span className={`small-icon ${["blue", "violet", "mint"][index % 3]}`}>
-                        <Icon name="book" size={22} />
-                      </span>
-                      <h2>{subject.name}</h2>
-                      <p>
-                        {materials.filter((item) => item.subject === subject.name).length} materials
-                        {subject.exam &&
-                          ` · Exam ${new Date(`${subject.exam}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
-                      </p>
-                      <button className="text-button" onClick={() => setModal("material")}>
-                        Add study material
-                        <Icon name="plus" size={15} />
-                      </button>
-                    </section>
-                  ))}
-                </div>
-              ) : (
-                <section className="panel">
-                  <EmptyState
-                    icon="book"
-                    title="Your library is a blank canvas"
-                    description="Start with a subject, then bring your study notes together. A little organization goes a long way."
-                  >
-                    <button className="button primary" onClick={() => setModal("subject")}>
-                      <Icon name="plus" size={16} />
-                      Add your first subject
-                    </button>
-                  </EmptyState>
-                </section>
-              )}
-              <TopicManager />
-              <div className="section-toolbar material-heading">
-                <h2>
-                  Study materials <span className="count-badge">{materials.length}</span>
-                </h2>
-                <span className="muted">Saved in this browser</span>
-              </div>
-              {materials.length ? (
-                <div className="material-list">
-                  {materials.map((material, index) => (
-                    <article className="panel material-card" key={index}>
-                      <span className="small-icon violet">
-                        <Icon name="file" />
-                      </span>
-                      <div>
-                        <h3>{material.title}</h3>
-                        <p>{material.subject || "General notes"}</p>
-                        <details>
-                          <summary>Read notes</summary>
-                          <div className="note-content">{material.text}</div>
-                        </details>
-                      </div>
-                      <button
-                        className="icon-button"
-                        aria-label={`Remove ${material.title}`}
-                        onClick={() => removeStoredMaterial(material.id)}
-                      >
-                        <Icon name="close" size={16} />
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <section className="panel">
-                  <EmptyState
-                    compact
-                    icon="file"
-                    title="A new home for your notes"
-                    description="Add your first study material to see it here."
-                  />
-                </section>
-              )}
-            </>
-          )}
+          {page === "library" && <LibraryWorkspace onAddSubject={() => setModal("subject")} onAddNotes={() => setModal("material")} />}
           {page === "quizzes" && <div className="studio-embedded"><QuizzesPage /><details className="studio-manual-tools"><summary>Manual test question editor (optional)</summary><QuizWorkspace onOpenLibrary={() => navigate("library")} /></details></div>}
           {page === "analytics" && <div className="studio-embedded"><AnalyticsPage /></div>}
           {page === "planner" && <div className="studio-embedded"><PlannerPage /></div>}
@@ -1044,7 +953,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
                 </label>
                 <label>
                   Subject
-                  <select name="subject">
+                  <select name="subject" defaultValue={state.subjects.find(s => s.id === selectedSubjectId)?.name ?? ''}>
                     <option value="">General notes</option>
                     {subjects.map((subject, index) => (
                       <option key={index}>{subject.name}</option>
@@ -1115,8 +1024,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
                   </div>
                 </div>
                 <p className="help-disclaimer">
-                  This frontend preview has no connected AI, file storage, or saved accounts. Notes,
-                  plans, and check-ins reset on refresh.
+                  Study notes and metadata persist locally in this browser. Original binary files require separate cloud storage. Gemini features need a backend.
                 </p>
                 <button className="button primary full" onClick={() => setModal("subject")}>
                   Let’s get started

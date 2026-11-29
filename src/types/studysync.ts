@@ -53,6 +53,7 @@ export interface Subject {
   examDate: string; // ISO date YYYY-MM-DD
   targetMastery: number; // 0-100
   createdAt: string;
+  archivedAt?: string; // Archived subjects remain in history but are excluded from active study.
 }
 
 export interface Topic {

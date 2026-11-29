@@ -168,6 +168,9 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const activeSubjects = useMemo(() => state.subjects.filter((s) => !s.archivedAt), [state.subjects]);
+  const activeTopics = useMemo(() => state.topics.filter((t) => activeSubjects.some(s => s.id === t.subjectId)), [state.topics, activeSubjects]);
+
   const topicPerformances = useMemo(
     () =>
       aggregateTopicPerformance(
@@ -191,15 +194,15 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
 
   // Generate an initial plan automatically on first load if none saved yet
   useEffect(() => {
-    if (!state.activeStudyPlan && state.subjects.length > 0 && state.topics.length > 0) {
-      const soonestExam = [...state.subjects].sort((a, b) =>
+    if (!state.activeStudyPlan && activeSubjects.length > 0 && activeTopics.length > 0) {
+      const soonestExam = [...activeSubjects].sort((a, b) =>
         a.examDate.localeCompare(b.examDate)
       )[0]?.examDate;
 
       const initialPlan = generateAdaptiveStudyPlan({
         studentId: state.student.id,
-        subjects: state.subjects,
-        topics: state.topics,
+        subjects: activeSubjects,
+        topics: activeTopics,
         performances: topicPerformances,
         availableMinutes: latestWellness?.availableMinutesToday ?? 120,
         targetExamDate: soonestExam ?? new Date().toISOString().split('T')[0],
@@ -218,6 +221,8 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     state.activeStudyPlan,
     state.subjects,
     state.topics,
+    activeSubjects,
+    activeTopics,
     state.student.id,
     topicPerformances,
     latestWellness,
@@ -292,6 +297,7 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       subjects: prev.subjects.map((s) => (s.id === updated.id ? updated : s)),
+      activeStudyPlan: null, // Refresh priorities/exam date, exclude archived subjects.
     }));
   }, []);
 
@@ -307,8 +313,15 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
         subjects: remainingSubjects,
         topics: remainingTopics,
         materials: remainingMaterials,
+        generatedQuestions: prev.generatedQuestions.filter(q => q.subjectId !== subjectId),
+        quizAttempts: prev.quizAttempts.filter(q => q.subjectId !== subjectId),
+        confidenceAssessments: prev.confidenceAssessments.filter(c => c.subjectId !== subjectId),
+        teachBackHistory: prev.teachBackHistory.filter(t => t.subjectId !== subjectId),
+        activeStudyPlan: null, // Do not keep references to deleted topics.
       };
     });
+    setSelectedSubjectId(id => id === subjectId ? '' : id);
+    setSelectedTopicId('');
   }, []);
 
   const addTopic = useCallback(
@@ -429,22 +442,24 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
           evaluation.confidenceAssessment,
           ...prev.confidenceAssessments,
         ];
+        const availableSubjects = prev.subjects.filter(s => !s.archivedAt);
+        const availableTopics = prev.topics.filter(t => availableSubjects.some(s => s.id === t.subjectId));
         const nextPerformances = aggregateTopicPerformance(
-          prev.subjects,
-          prev.topics,
+          availableSubjects,
+          availableTopics,
           nextAttempts,
           nextConfidence
         );
         const wellness = prev.wellnessHistory[0];
         const soonestExam =
-          [...prev.subjects].sort((a, b) =>
+          [...availableSubjects].sort((a, b) =>
             a.examDate.localeCompare(b.examDate)
           )[0]?.examDate ?? new Date().toISOString().split('T')[0];
 
         const updatedPlan = generateAdaptiveStudyPlan({
           studentId: prev.student.id,
-          subjects: prev.subjects,
-          topics: prev.topics,
+          subjects: availableSubjects,
+          topics: availableTopics,
           performances: nextPerformances,
           availableMinutes:
             prev.activeStudyPlan?.availableMinutes ??
@@ -527,14 +542,14 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
   const buildBaseSchedulerInput = useCallback(
     (overrides?: Partial<SchedulerInput>): SchedulerInput => {
       const soonestExam =
-        [...state.subjects].sort((a, b) =>
+        [...activeSubjects].sort((a, b) =>
           a.examDate.localeCompare(b.examDate)
         )[0]?.examDate ?? new Date().toISOString().split('T')[0];
 
       return {
         studentId: state.student.id,
-        subjects: state.subjects,
-        topics: state.topics,
+        subjects: activeSubjects,
+        topics: activeTopics,
         performances: topicPerformances,
         availableMinutes: latestWellness?.availableMinutesToday ?? 120,
         targetExamDate: soonestExam,
@@ -550,6 +565,8 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
       state.student.id,
       state.subjects,
       state.topics,
+      activeSubjects,
+      activeTopics,
       topicPerformances,
       latestWellness,
       crammingModePreferred,
@@ -557,16 +574,16 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshStudyPlanFromPerformance = useCallback(() => {
-    if (state.subjects.length === 0 || state.topics.length === 0) return null;
+    if (activeSubjects.length === 0 || activeTopics.length === 0) return null;
     const soonestExam =
-      [...state.subjects].sort((a, b) =>
+      [...activeSubjects].sort((a, b) =>
         a.examDate.localeCompare(b.examDate)
       )[0]?.examDate ?? new Date().toISOString().split('T')[0];
 
     const refreshed = generateAdaptiveStudyPlan({
       studentId: state.student.id,
-      subjects: state.subjects,
-      topics: state.topics,
+      subjects: activeSubjects,
+      topics: activeTopics,
       performances: topicPerformances,
       availableMinutes:
         state.activeStudyPlan?.availableMinutes ??
@@ -586,6 +603,8 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
   }, [
     state.subjects,
     state.topics,
+    activeSubjects,
+    activeTopics,
     state.student.id,
     state.activeStudyPlan,
     topicPerformances,
