@@ -1,0 +1,10 @@
+{
+  "description": "A general-purpose website that presents information and services, helping visitors find what they need online.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
