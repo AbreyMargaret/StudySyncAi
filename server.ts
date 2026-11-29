@@ -11,20 +11,31 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.API_PORT) || 3000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-const RAW_GEMINI_KEY = process.env.GEMINI_API_KEY?.trim() ?? '';
-const HAS_LIVE_GEMINI =
-  RAW_GEMINI_KEY.length > 0 && RAW_GEMINI_KEY !== 'MY_GEMINI_API_KEY';
 
-const ai = HAS_LIVE_GEMINI
-  ? new GoogleGenAI({
-      apiKey: RAW_GEMINI_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
+let HAS_LIVE_GEMINI = false;
+let ai: GoogleGenAI | null = null;
+
+export function configureGemini(apiKey?: string) {
+  const key = apiKey?.trim() ?? '';
+
+  HAS_LIVE_GEMINI =
+    key.length > 0 && key !== 'MY_GEMINI_API_KEY';
+
+  ai = HAS_LIVE_GEMINI
+    ? new GoogleGenAI({
+        apiKey: key,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
         },
-      },
-    })
-  : null;
+      })
+    : null;
+}
+
+// Use .env when running the Express server locally.
+configureGemini(process.env.GEMINI_API_KEY);
+
 
 /**
  * Lightweight in-memory rate limiter for public demo protection (zero external deps).
@@ -551,7 +562,7 @@ async function startServer() {
   // Vite runs separately on port 8443; its /api proxy forwards here.
   // Production needs an API host/deployment in addition to the frontend.
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, () => {
     console.log(
       `StudySync AI server listening on http://localhost:${PORT} (Gemini API: ${
         HAS_LIVE_GEMINI ? 'connected' : 'demonstration mode'

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 import path from 'node:path'
+import { cloudflare } from '@cloudflare/vite-plugin';
 
 import siteConfiguration from './.figma/make/site.json'
 
@@ -19,8 +20,9 @@ export default defineConfig(({ mode }) => {
       minify: !emitSourcemaps,
     },
     plugins: [
-react(),
+      react(),
       tailwindcss(),
+      cloudflare({ viteEnvironment: { name: 'worker' } }),
       figmaSiteConfiguration(siteConfiguration),
       figmaErrorOverlayReplay(),
       figmaReactRefreshBoundaryFallback(),
@@ -33,7 +35,6 @@ react(),
       },
     },
     server: {
-      proxy: { '/api': 'http://127.0.0.1:3000' },
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
