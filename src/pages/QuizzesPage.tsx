@@ -100,6 +100,7 @@ export function QuizzesPage() {
   // Quiz state
   const [stage, setStage] = useState<QuizStage>('setup');
   const [quizLength, setQuizLength] = useState<number>(3);
+  const [generationLength, setGenerationLength] = useState<number>(3);
   const [confidenceInput, setConfidenceInput] = useState<number>(75);
   const [runQuestions, setRunQuestions] = useState<QuizQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
@@ -165,7 +166,7 @@ export function QuizzesPage() {
         subject: activeSubject,
         topic: activeTopic,
         material: grounded,
-        questionCount: Math.max(3, Math.min(5, quizLength)),
+        questionCount: Math.max(3, Math.min(5, generationLength)),
       });
 
       setQuizGenStatus(result);
@@ -291,10 +292,7 @@ export function QuizzesPage() {
   const answeredCount = runQuestions.filter(
     (q) => typeof selectedAnswers[q.id] === 'number'
   ).length;
-  const quizLengthOptions =
-    availableTopicQuestions.length > 0 && availableTopicQuestions.length < 3
-      ? [availableTopicQuestions.length]
-      : [3, 4, 5];
+  const quizLengthOptions = [3, 4, 5];
 
   return (
     <div className="space-y-6">
@@ -410,33 +408,31 @@ export function QuizzesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2 tabular-nums">
-                      Quiz Length ({availableTopicQuestions.length} topic questions
-                      {availableTopicQuestions.length > 0
-                        ? `: ${sampleQuestionCount} sample · ${aiQuestionCount} AI-generated`
-                        : ''}
-                      )
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+                      Assessment Length
                     </label>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                      {availableTopicQuestions.length} saved questions:
+                      {' '}{sampleQuestionCount} sample,
+                      {' '}{aiQuestionCount} AI-generated.
+                      Choose how many questions to answer.
+                    </p>
                     <div className="flex flex-wrap gap-2">
-                      {quizLengthOptions.map((len) => {
-                        const disabled = availableTopicQuestions.length < 1;
-                        return (
-                          <button
-                            key={len}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => setQuizLength(len)}
-                            className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors tabular-nums ${
-                              quizLength === len ||
-                              (quizLengthOptions.length === 1 && len === quizLengthOptions[0])
-                                ? 'bg-blue-600 border-blue-600 text-white'
-                                : 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            {len} {len === 1 ? 'Question' : 'Questions'}
-                          </button>
-                        );
-                      })}
+                       {quizLengthOptions.map((len) => (
+                        <button
+                          key={len}
+                          type="button"
+                          disabled={availableTopicQuestions.length < len}
+                          onClick={() => setQuizLength(len)}
+                          className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors tabular-nums disabled:opacity-40 disabled:cursor-not-allowed ${
+                            quizLength === len
+                             ? 'bg-blue-600 border-blue-600 text-white'
+                             : 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {len} Questions
+                        </button>
+                       ))}
                     </div>
                   </div>
 
@@ -466,6 +462,34 @@ export function QuizzesPage() {
                         </span>
                       </button>
                     </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Generate New Questions
+                      </label>
+
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Choose how many new questions Gemini should add to your question bank.
+                      </p>
+
+                      <div className="flex flex-wrap gap-2">
+                        {[3, 4, 5].map((len) => (
+                          <button
+                            key={len}
+                            type="button"
+                            disabled={!activeTopic || quizGenLoading}
+                            onClick={() => setGenerationLength(len)}
+                            className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors disabled:opacity-40 ${generationLength === len
+                                ? 'bg-blue-600 border-blue-600 text-white'
+                                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              }`}
+                          >
+                            {len} Questions
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
 
                     {topicMaterials.length > 0 && (
                       <div>
@@ -522,7 +546,10 @@ export function QuizzesPage() {
                   {availableTopicQuestions.length === 0 && (
                     <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-2">
                       <p>
-                        No questions are attached to <span className="font-semibold">{activeTopic?.title}</span> yet. StudySync AI never substitutes unrelated questions from other topics.
+                        No saved quiz questions for{' '}
+                        <span className="font-semibold">{activeTopic?.title}</span> yet.
+                        Choose 3, 4, or 5 questions above, select your study material,
+                        and click Generate AI Quiz to create your first assessment.
                       </p>
                       <p className="text-slate-500 dark:text-slate-400">
                         Click <span className="font-medium">Generate AI Quiz</span> above (with Gemini connected) or switch to{' '}
