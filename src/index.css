@@ -1,5 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Plus+Jakarta+Sans:wght@400;500;600;650;700;750;800&display=swap");
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
@@ -2454,3 +2455,14 @@ h3 {
     scroll-behavior: auto !important;
   }
 }
+
+/* Phase 3: Studio's detailed modules hosted inside Hania's shell. */
+.studio-embedded { color: var(--text); min-width: 0; font-family: "DM Sans", sans-serif; }
+.studio-embedded .font-display, .studio-embedded h2, .studio-embedded h3 { font-family: "Plus Jakarta Sans", sans-serif; }
+.studio-embedded button { cursor: pointer; }
+.studio-embedded input, .studio-embedded select, .studio-embedded textarea { min-width: 0; }
+.studio-embedded .recharts-wrapper { max-width: 100%; }
+.studio-manual-tools { margin-top: 20px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 14px; }
+.studio-manual-tools > summary { color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.studio-manual-tools[open] > summary { margin-bottom: 14px; }
+@media(max-width:680px) { .studio-embedded { overflow-wrap: anywhere; } }

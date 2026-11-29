@@ -1,3 +1,10 @@
+import { TopicManager, QuizWorkspace } from './components/StudySyncIntegration';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { QuizzesPage } from './pages/QuizzesPage';
+import { PlannerPage } from './pages/PlannerPage';
+import { WellnessPage } from './pages/WellnessPage';
+import type { NavigationSection } from './types/studysync';
+import './StudySyncIntegration.css';
 
 import { useStudySync } from './hooks/useStudySync';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -246,17 +253,14 @@ function EmptyState({
 export default function App() {
   const [page, setPage] = useState("dashboard");
   const [mobileNav, setMobileNav] = useState(false);
-  const [light, setLight] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
   const modalRef = useRef<HTMLElement>(null);
   const [notifications, setNotifications] = useState(false);
   
-  const {
-    state,
-    addSubject: addStoredSubject,
-    addMaterial: addStoredMaterial,
-    removeMaterial: removeStoredMaterial,
-  } = useStudySync();
+  const { state, activeSection, setActiveSection, toggleTheme, updateStudyTaskStatus, addSubject: addStoredSubject, addMaterial: addStoredMaterial, removeMaterial: removeStoredMaterial } = useStudySync();
+  const light = state.theme === 'light';
+  // Keep the original Studio pages' internal links in sync with Hania's sidebar.
+  useEffect(() => { setPage(activeSection); setMobileNav(false); }, [activeSection]);
 
   const subjects = state.subjects.map((subject) => ({
    ...subject,
@@ -275,11 +279,11 @@ export default function App() {
   const [name, setName] = useState("");
   const [mood, setMood] = useState<number | null>(null);
   const [savedMood, setSavedMood] = useState<number | null>(null);
-  const [plan, setPlan] = useState<{ subject: string; done: boolean }[]>([]);
-  const [activeDay, setActiveDay] = useState(new Date().getDay());
+  // Study plans now come from the persistent shared scheduler.
+  // Active schedule dates and tasks come from state.activeStudyPlan.
   const [notice, setNotice] = useState("");
   const current = navigation.find((item) => item.id === page)!;
-  const completed = [subjects.length > 0, materials.length > 0, plan.length > 0].filter(
+  const completed = [subjects.length > 0, materials.length > 0, Boolean(state.activeStudyPlan)].filter(
     Boolean,
   ).length;
   const date = new Date();
@@ -324,6 +328,7 @@ export default function App() {
     };
   }, [modal]);
   const navigate = (id: string) => {
+    setActiveSection(id as NavigationSection);
     setPage(id);
     setMobileNav(false);
     setNotice("");
@@ -385,20 +390,8 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
 
 
 
-  const createPlan = () => {
-    if (!subjects.length) {
-      setModal("subject");
-      return;
-    }
-    setPlan(
-      subjects.map((subject) => ({
-        subject: subject.name,
-        done: plan.find((task) => task.subject === subject.name)?.done ?? false,
-      })),
-    );
-    setPage("planner");
-    setActiveDay(date.getDay());
-  };
+  const createPlan = () => navigate('planner');
+
   const wellness = (
     <section className="panel wellness-panel">
       <div className="panel-heading">
@@ -485,7 +478,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
         {
           title: "Build your study plan",
           description: "Turn your goals into a daily routine",
-          done: plan.length > 0,
+          done: Boolean(state.activeStudyPlan),
           action: createPlan,
         },
       ].map((step, index) => (
@@ -514,67 +507,29 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
     <section className="panel plan-panel">
       <div className="panel-heading">
         <div>
-          <h2>Your study plan</h2>
-          <p className="panel-description">A little focus, a little closer to your goals.</p>
+          <h2>Your adaptive study plan</h2>
+          <p className="panel-description">Prioritized using your quizzes, upcoming exams, and optional wellness check-ins.</p>
         </div>
-        <button className="text-button" onClick={() => navigate("planner")}>
-          Open planner
-          <Icon name="arrow" size={15} />
-        </button>
+        <button className="text-button" onClick={() => navigate("planner")}>Open planner <Icon name="arrow" size={15}/></button>
       </div>
-      <div className="week-strip">
-        {weekdays.map((day, index) => {
-          const d = new Date();
-          d.setDate(date.getDate() - date.getDay() + index);
-          return (
-            <button
-              className={activeDay === index ? "active" : ""}
-              onClick={() => setActiveDay(index)}
-              key={day}
-            >
-              <span>{day}</span>
-              <strong>{d.getDate()}</strong>
-              <i className={index === date.getDay() ? "today-dot" : ""} />
-            </button>
-          );
-        })}
-      </div>
-      {plan.length && activeDay === date.getDay() ? (
+      {state.activeStudyPlan?.tasks?.length ? (
         <div className="task-list">
-          {plan.map((task, index) => (
-            <button
-              className={`task ${task.done ? "task-done" : ""}`}
-              key={task.subject}
-              onClick={() =>
-                setPlan(plan.map((item, i) => (i === index ? { ...item, done: !item.done } : item)))
-              }
-            >
-              <span className="task-check">{task.done && <Icon name="check" size={14} />}</span>
-              <span>
-                <strong>Review {task.subject}</strong>
-                <small>25 minutes · Focus session</small>
-              </span>
-              <Icon name="book" size={18} />
+          {state.activeStudyPlan.tasks.slice(0, 5).map((task) => (
+            <button key={task.id} className={`task ${task.status === 'completed' ? 'task-done' : ''}`}
+              disabled={task.taskType === 'break'}
+              onClick={() => updateStudyTaskStatus(task.id, task.status === 'completed' ? 'scheduled' : 'completed')}>
+              <span className="task-check">{task.status === 'completed' && <Icon name="check" size={14}/>}</span>
+              <span><strong>{task.title}</strong><small>{task.startTimeLabel} · {task.durationMinutes} min · {task.status}</small></span>
+              <Icon name={task.taskType === 'break' ? 'clock' : 'book'} size={18}/>
             </button>
           ))}
         </div>
       ) : (
-        <EmptyState
-          compact
-          icon="calendar"
-          title={
-            activeDay === date.getDay()
-              ? "Your fresh start is waiting"
-              : `A little breathing room on ${weekdays[activeDay]}`
-          }
-          description="No study sessions planned yet. Let’s make space for what matters."
-        >
-          <button className="button secondary" onClick={createPlan}>
-            <Icon name="plus" size={16} />
-            Create a study plan
-          </button>
+        <EmptyState compact icon="calendar" title="Your personalized plan is waiting" description="Build an adaptive schedule using your subjects, topic results, and available study time.">
+          <button className="button secondary" onClick={() => navigate('planner')}>Open adaptive planner</button>
         </EmptyState>
       )}
+      {state.activeStudyPlan?.crammingMode && <p className="panel-description">Cramming Mode is active. Breaks remain included.</p>}
     </section>
   );
 
@@ -677,7 +632,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
             <div className="theme-switch" role="group" aria-label="Color theme">
               <button
                 className={light ? "selected" : ""}
-                onClick={() => setLight(true)}
+                onClick={() => { if (!light) toggleTheme(); }}
                 aria-pressed={light}
                 title="Light mode"
               >
@@ -686,7 +641,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
               </button>
               <button
                 className={!light ? "selected" : ""}
-                onClick={() => setLight(false)}
+                onClick={() => { if (light) toggleTheme(); }}
                 aria-pressed={!light}
                 title="Dark mode"
               >
@@ -813,7 +768,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
                   },
                   {
                     label: "Quizzes completed",
-                    value: "00",
+                    value: String(state.quizAttempts.length).padStart(2, "0"),
                     detail: "Every attempt is a step forward",
                     icon: "target",
                     color: "mint",
@@ -940,6 +895,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
                   </EmptyState>
                 </section>
               )}
+              <TopicManager />
               <div className="section-toolbar material-heading">
                 <h2>
                   Study materials <span className="count-badge">{materials.length}</span>
@@ -983,133 +939,10 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
               )}
             </>
           )}
-          {page === "quizzes" && (
-            <section className="panel large-empty">
-              <span className="feature-label">
-                <Icon name="spark" size={14} />
-                LEARN WITH CONFIDENCE
-              </span>
-              <EmptyState
-                icon="spark"
-                title="Your first discovery starts here"
-                description="Add learning materials to prepare your workspace. AI quiz generation isn’t connected in this preview—no fabricated questions or results."
-              >
-                <button className="button primary" onClick={() => navigate("library")}>
-                  <Icon name="book" size={17} />
-                  Go to learning library
-                  <Icon name="arrow" size={16} />
-                </button>
-              </EmptyState>
-              <div className="feature-footer">
-                <span>
-                  <Icon name="target" size={16} />
-                  Find your knowledge gaps
-                </span>
-                <span>
-                  <Icon name="chart" size={16} />
-                  Understand your confidence
-                </span>
-                <span>
-                  <Icon name="book" size={16} />
-                  Learn at your own pace
-                </span>
-              </div>
-            </section>
-          )}
-          {page === "analytics" && (
-            <>
-              <div className="stats-grid">
-                {["Quizzes completed", "Average accuracy", "Topics mastered", "Study streak"].map(
-                  (label, index) => (
-                    <div className="stat-card" key={label}>
-                      <div className="stat-top">
-                        {label}
-                        <Icon
-                          name={(["target", "chart", "book", "clock"] as IconName[])[index]}
-                          size={17}
-                        />
-                      </div>
-                      <div className="stat-value">{index === 0 ? "0" : "—"}</div>
-                      <p>Ready for your first milestone</p>
-                    </div>
-                  ),
-                )}
-              </div>
-              <section className="panel">
-                <EmptyState
-                  icon="chart"
-                  title="Progress begins with a first step"
-                  description="Your performance insights will appear here when quiz results are available. For now, get your study space ready."
-                >
-                  <button className="button primary" onClick={() => navigate("library")}>
-                    Explore your library
-                    <Icon name="arrow" size={16} />
-                  </button>
-                </EmptyState>
-              </section>
-            </>
-          )}
-          {page === "planner" && (
-            <>
-              <div className="section-toolbar">
-                <h2>A little structure for your week</h2>
-                <button className="button primary" onClick={createPlan}>
-                  <Icon name="plus" size={16} />
-                  {plan.length ? "Rebuild today’s plan" : "Create a study plan"}
-                </button>
-              </div>
-              <div className="dashboard-grid planner-layout">
-                {planPanel}
-                <section className="panel plan-tip">
-                  <span className="small-icon violet">
-                    <Icon name="spark" />
-                  </span>
-                  <h2>Consistency over intensity.</h2>
-                  <p>
-                    Start with a manageable 25-minute review for each subject. Your plan is a
-                    starting point, not a finish line.
-                  </p>
-                  <div className="gentle-note">
-                    <Icon name="leaf" size={17} />
-                    Remember to take a 5-minute break between sessions.
-                  </div>
-                  <small>
-                    This preview creates a simple review plan, not an AI-generated schedule.
-                  </small>
-                </section>
-              </div>
-            </>
-          )}
-          {page === "wellness" && (
-            <div className="wellness-layout">
-              {wellness}
-              <section className="panel wellness-message">
-                <span className="small-icon mint">
-                  <Icon name="leaf" size={25} />
-                </span>
-                <h2>Rest is part of the process.</h2>
-                <p>
-                  Learning feels different every day. Listen to your energy, set realistic goals,
-                  and give yourself permission to pause.
-                </p>
-                <div className="wellness-tips">
-                  <span>
-                    <Icon name="check" size={17} />
-                    Take a break between focus sessions
-                  </span>
-                  <span>
-                    <Icon name="check" size={17} />
-                    Make time for sleep and a little movement
-                  </span>
-                  <span>
-                    <Icon name="check" size={17} />
-                    Celebrate the small things you learn
-                  </span>
-                </div>
-                <small>Check-ins are optional, session-only, and not clinical advice.</small>
-              </section>
-            </div>
-          )}
+          {page === "quizzes" && <div className="studio-embedded"><QuizzesPage /><details className="studio-manual-tools"><summary>Manual test question editor (optional)</summary><QuizWorkspace onOpenLibrary={() => navigate("library")} /></details></div>}
+          {page === "analytics" && <div className="studio-embedded"><AnalyticsPage /></div>}
+          {page === "planner" && <div className="studio-embedded"><PlannerPage /></div>}
+          {page === "wellness" && <div className="studio-embedded"><WellnessPage /></div>}
           <footer className="page-footer">
             <span>
               <span className="footer-logo">
@@ -1173,7 +1006,7 @@ const addMaterial = (event: FormEvent<HTMLFormElement>) => {
             <p className="modal-intro">
               {modal === "help"
                 ? "Your study space starts empty, so you can fill it with what matters to you."
-                : "This is an interactive preview. Your changes stay in this session and reset when you refresh."}
+                : "Subjects, notes, quiz results, wellness check-ins and study plans are saved in this browser."}
             </p>
             {modal === "subject" && (
               <form onSubmit={addSubject}>
