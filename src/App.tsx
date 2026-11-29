@@ -1,4 +1,7 @@
+
+import { useStudySync } from './hooks/useStudySync';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+
 
 type IconName =
   | "grid"
@@ -160,7 +163,7 @@ const navigation: { id: string; label: string; icon: IconName }[] = [
   { id: "planner", label: "Study Planner", icon: "calendar" },
   { id: "wellness", label: "Student Wellness", icon: "heart" },
 ];
-type Subject = { name: string; exam: string };
+
 type Material = { title: string; subject: string; text: string };
 type Modal = "subject" | "material" | "help" | "profile" | null;
 
@@ -247,8 +250,28 @@ export default function App() {
   const [modal, setModal] = useState<Modal>(null);
   const modalRef = useRef<HTMLElement>(null);
   const [notifications, setNotifications] = useState(false);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [materials, setMaterials] = useState<Material[]>([]);
+  
+  const {
+    state,
+    addSubject: addStoredSubject,
+    addMaterial: addStoredMaterial,
+    removeMaterial: removeStoredMaterial,
+  } = useStudySync();
+
+  const subjects = state.subjects.map((subject) => ({
+   ...subject,
+   exam: subject.examDate,
+  }));
+
+  const materials = state.materials.map((material) => ({
+    id: material.id,
+    title: material.fileName,
+    subject:
+     state.subjects.find(
+      (subject) => subject.id === material.subjectId
+     )?.name ?? "General notes",
+    text: material.extractedText ?? "",
+  }));
   const [name, setName] = useState("");
   const [mood, setMood] = useState<number | null>(null);
   const [savedMood, setSavedMood] = useState<number | null>(null);
@@ -317,23 +340,51 @@ export default function App() {
       input.oninput = () => input.setCustomValidity("");
       return;
     }
-    setSubjects([...subjects, { name: subjectName, exam: String(data.get("exam")) }]);
+    addStoredSubject({
+      name: subjectName,
+      code: '',
+      description: '',
+      examDate: String(data.get('exam') || ''),
+      targetMastery: 80,
+    });
     setModal(null);
   };
-  const addMaterial = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    if (!String(data.get("title")).trim() || !String(data.get("notes")).trim()) return;
-    setMaterials([
-      ...materials,
-      {
-        title: String(data.get("title")).trim(),
-        subject: String(data.get("subject")),
-        text: String(data.get("notes")),
-      },
-    ]);
-    setModal(null);
-  };
+
+  
+const addMaterial = (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+
+  const data = new FormData(event.currentTarget);
+
+  const title = String(data.get("title") ?? "").trim();
+  const text = String(data.get("notes") ?? "").trim();
+  const subjectName = String(data.get("subject") ?? "");
+
+  if (!title || !text) return;
+
+  const selectedSubject = state.subjects.find(
+    (subject) => subject.name === subjectName
+  );
+
+  addStoredMaterial({
+    id: `mat-${crypto.randomUUID()}`,
+    subjectId: selectedSubject?.id ?? "",
+    fileName: title,
+    format: "txt",
+    fileSizeBytes: new Blob([text]).size,
+    uploadedAt: new Date().toISOString(),
+    processingStatus: "parsed_client",
+    processingNote: "Pasted study notes saved locally.",
+    extractedText: text,
+    extractedTopics: [],
+    isSampleData: false,
+  });
+
+  setModal(null);
+ };
+
+
+
   const createPlan = () => {
     if (!subjects.length) {
       setModal("subject");
@@ -893,7 +944,7 @@ export default function App() {
                 <h2>
                   Study materials <span className="count-badge">{materials.length}</span>
                 </h2>
-                <span className="muted">This session only</span>
+                <span className="muted">Saved in this browser</span>
               </div>
               {materials.length ? (
                 <div className="material-list">
@@ -913,7 +964,7 @@ export default function App() {
                       <button
                         className="icon-button"
                         aria-label={`Remove ${material.title}`}
-                        onClick={() => setMaterials(materials.filter((_, i) => i !== index))}
+                        onClick={() => removeStoredMaterial(material.id)}
                       >
                         <Icon name="close" size={16} />
                       </button>
