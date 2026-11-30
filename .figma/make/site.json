@@ -1,5 +1,10 @@
+
 {
-  "description": "A general-purpose website that presents information and services, helping visitors find what they need online.",
+  "title": "StudySync AI — Your Learning, in Sync",
+  "description": "An adaptive AI-powered learning companion featuring personalized quizzes, intelligent study scheduling, confidence gap detection, and Teach-Back AI.",
+  "openGraph": {
+    "image": "https://studysync-ai-preview.studysync-ai-team.workers.dev/studysync-preview.png"
+  },
   "robots": {
     "index": false
   },
