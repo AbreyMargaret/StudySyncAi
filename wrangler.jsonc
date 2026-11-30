@@ -18,5 +18,19 @@
 			"database_name": "studysync-db",
 			"database_id": "9ebe5970-c4f1-417d-8800-0f06f41757f3"
 		}
+	],
+
+	"ratelimits": [
+		{
+			"name": "SYNC_LIMITER",
+			"namespace_id": "1001",
+			"simple": {
+				"limit": 10,
+				"period": 60
+			}
+		}
 	]
+
+
+	
 }

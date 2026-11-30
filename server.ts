@@ -16,10 +16,17 @@ let HAS_LIVE_GEMINI = false;
 let ai: GoogleGenAI | null = null;
 
 let db: D1Database | null = null;
+let syncLimiter: RateLimit | null = null;
 
-export function configureDatabase(database?: D1Database) {
+export function configureDatabase(
+  database?: D1Database,
+  limiter?: RateLimit
+) {
   db = database ?? null;
+  syncLimiter = limiter ?? null;
 }
+
+
 
 export function configureGemini(apiKey?: string) {
   const key = apiKey?.trim() ?? '';
@@ -143,6 +150,28 @@ async function startServer() {
       });
     }
 
+
+
+    if (!syncLimiter) {
+      return res.status(503).json({
+        error: 'Synchronization protection unavailable',
+      });
+    }
+
+    const ip = req.get('CF-Connecting-IP') ?? 'local';
+
+    const { success } = await syncLimiter.limit({
+      key: `workspace-sync:${ip}`,
+    });
+
+    if (!success) {
+      return res.status(429).json({
+        error: 'Too many synchronization requests',
+      });
+    }
+
+
+
     const { questions, attempts } = req.body ?? {};
 
     if (
@@ -155,6 +184,107 @@ async function startServer() {
         error: 'Invalid workspace data or demo limit exceeded',
       });
     }
+
+
+    const validQuestions = questions.every(q =>
+      q &&
+      typeof q.id === 'string' &&
+      q.id.length <= 100 &&
+      typeof q.subjectId === 'string' &&
+      typeof q.topicId === 'string' &&
+      typeof q.prompt === 'string' &&
+      q.prompt.length <= 5000 &&
+      Array.isArray(q.options) &&
+      q.options.length >= 2 &&
+      q.options.length <= 6 &&
+      q.options.every(
+        (option: unknown) =>
+          typeof option === 'string' &&
+          option.length <= 2000
+      ) &&
+      Number.isInteger(q.correctIndex) &&
+      q.correctIndex >= 0 &&
+      q.correctIndex < q.options.length &&
+      typeof q.explanation === 'string' &&
+      ['easy', 'medium', 'hard'].includes(q.difficulty)
+    );
+
+
+    if (!validQuestions) {
+      return res.status(400).json({
+        error: 'Invalid question data',
+      });
+    }
+
+    const questionMap = new Map<string, any>(
+      questions.map(q => [q.id, q])
+    );
+
+    const validAttempts = attempts.every(a =>
+      a &&
+      typeof a.id === 'string' &&
+      typeof a.subjectId === 'string' &&
+      typeof a.topicId === 'string' &&
+      typeof a.completedAt === 'string' &&
+      Number.isFinite(Date.parse(a.completedAt)) &&
+      Number.isInteger(a.score) &&
+      Number.isInteger(a.totalQuestions) &&
+      a.totalQuestions > 0 &&
+      a.totalQuestions <= 50 &&
+      a.score >= 0 &&
+      a.score <= a.totalQuestions &&
+      Number.isFinite(a.accuracyPercent) &&
+      a.accuracyPercent >= 0 &&
+      a.accuracyPercent <= 100 &&
+      Number.isFinite(a.reportedConfidence) &&
+      a.reportedConfidence >= 0 &&
+      a.reportedConfidence <= 100 &&
+      Number.isInteger(a.durationSeconds) &&
+      a.durationSeconds > 0 &&
+      Array.isArray(a.answers) &&
+      a.answers.length === a.totalQuestions &&
+      new Set(a.answers.map(
+        (answer: any) => answer?.questionId
+      )).size === a.answers.length &&
+      a.answers.every((answer: any) => {
+        if (!answer) return false;
+
+        const question = questionMap.get(answer.questionId);
+
+        return question &&
+          question.subjectId === a.subjectId &&
+          question.topicId === a.topicId &&
+          Number.isInteger(answer.selectedIndex) &&
+          answer.selectedIndex >= 0 &&
+          answer.selectedIndex < question.options.length &&
+          typeof answer.isCorrect === 'boolean' &&
+          answer.isCorrect ===
+          (answer.selectedIndex === question.correctIndex);
+      }) &&
+      a.score === a.answers.filter(
+        (answer: any) => answer.isCorrect
+      ).length &&
+      a.accuracyPercent === Math.round(
+        a.score / a.totalQuestions * 100
+      )
+    );
+
+    if (
+      !validQuestions ||
+      !validAttempts ||
+      questionMap.size !== questions.length ||
+      new Set(attempts.map(a => a.id)).size !== attempts.length
+    ) {
+      return res.status(400).json({
+        error: 'Invalid question or quiz attempt data',
+      });
+    }
+
+
+
+
+
+
 
     try {
       const digest = await crypto.subtle.digest(
