@@ -1,12 +1,22 @@
-
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "studysync-ai-preview",
-  "main": "./worker/index.ts",
-  "compatibility_date": "2026-11-29",
-  "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "studysync-ai-preview",
+	"main": "./worker/index.ts",
+	"compatibility_date": "2026-11-29",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"assets": {
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "studysync_db",
+			"database_name": "studysync-db",
+			"database_id": "9ebe5970-c4f1-417d-8800-0f06f41757f3"
+		}
+	]
 }

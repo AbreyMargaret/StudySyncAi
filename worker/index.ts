@@ -1,11 +1,12 @@
 
 import { env } from 'cloudflare:workers';
 import { httpServerHandler } from 'cloudflare:node';
-import { configureGemini } from '../server';
+import { configureGemini, configureDatabase } from '../server';
 
-// Read the Cloudflare secret directly.
-configureGemini(
-  (env as { GEMINI_API_KEY?: string }).GEMINI_API_KEY
-);
+// Configure Gemini API
+configureGemini(env.GEMINI_API_KEY);
+
+// Configure Cloudflare D1
+configureDatabase(env.studysync_db);
 
 export default httpServerHandler({ port: 3000 });

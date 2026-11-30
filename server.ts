@@ -15,6 +15,12 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 let HAS_LIVE_GEMINI = false;
 let ai: GoogleGenAI | null = null;
 
+let db: D1Database | null = null;
+
+export function configureDatabase(database?: D1Database) {
+  db = database ?? null;
+}
+
 export function configureGemini(apiKey?: string) {
   const key = apiKey?.trim() ?? '';
 
@@ -99,13 +105,27 @@ async function startServer() {
   const standardJson = express.json({ limit: '2mb' });
   const uploadJson = express.json({ limit: '15mb' });
 
-  app.get('/api/health', (_req, res) => {
+  
+  app.get('/api/health', async (_req, res) => {
+    let databaseConnected = false;
+
+    try {
+      if (db) {
+        await db.prepare('SELECT 1').first();
+        databaseConnected = true;
+      }
+    } catch (error) {
+      console.error('D1 connection error:', error);
+    }
+
     res.json({
       status: 'ok',
       aiConnected: HAS_LIVE_GEMINI,
-      runtime: 'express-hono-compatible-dev-proxy',
+      databaseConnected,
+      runtime: 'cloudflare-worker-express',
     });
   });
+
 
   app.post('/api/ai/teach-back', standardJson, async (req, res) => {
     if (!checkRateLimit(req, res)) return;
