@@ -209,3 +209,101 @@ export function aggregateTopicPerformance(
     };
   });
 }
+
+
+
+export type QuestionRotationMode =
+  | 'adaptive'
+  | 'unanswered'
+  | 'mistakes'
+  | 'random';
+
+export function selectQuizQuestions(
+  questions: QuizQuestion[],
+  attempts: QuizAttempt[],
+  count: number,
+  mode: QuestionRotationMode = 'adaptive'
+): QuizQuestion[] {
+  const history = new Map<
+    string,
+    {
+      attempts: number;
+      incorrect: number;
+      lastAttempt: number;
+      lastCorrect: boolean;
+    }
+  >();
+
+  const orderedAttempts = [...attempts].sort(
+    (a, b) =>
+      new Date(a.completedAt).getTime() -
+      new Date(b.completedAt).getTime()
+  );
+
+  for (const attempt of orderedAttempts) {
+    for (const answer of attempt.answers) {
+      const existing = history.get(answer.questionId);
+
+      history.set(answer.questionId, {
+        attempts: (existing?.attempts ?? 0) + 1,
+        incorrect:
+          (existing?.incorrect ?? 0) +
+          (answer.isCorrect ? 0 : 1),
+        lastAttempt: new Date(attempt.completedAt).getTime(),
+        lastCorrect: answer.isCorrect,
+      });
+    }
+  }
+
+  const pool = [
+    ...new Map(questions.map(q => [q.id, q])).values(),
+  ];
+
+  // Fisher-Yates shuffle for random practice and tie-breaking
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  const priority = (question: QuizQuestion): number => {
+    const record = history.get(question.id);
+
+    if (mode === 'unanswered') {
+      return !record ? 3 : !record.lastCorrect ? 2 : 1;
+    }
+
+    if (mode === 'mistakes') {
+      return record && !record.lastCorrect ? 3 : !record ? 2 : 1;
+    }
+
+    // Adaptive practice
+    if (!record) return 100;
+
+    if (!record.lastCorrect) return 90;
+
+    return 10;
+  };
+
+  if (mode !== 'random') {
+    pool.sort((a, b) => {
+      const priorityDifference = priority(b) - priority(a);
+
+      if (priorityDifference !== 0) {
+        return priorityDifference;
+      }
+
+      const aHistory = history.get(a.id);
+      const bHistory = history.get(b.id);
+
+      return (
+        (aHistory?.lastAttempt ?? 0) -
+        (bHistory?.lastAttempt ?? 0)
+      );
+    });
+  }
+
+  return pool.slice(0, Math.max(0, count));
+}
+
+
+

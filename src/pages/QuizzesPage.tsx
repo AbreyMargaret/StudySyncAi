@@ -25,6 +25,10 @@ import {
   evaluateTeachBackExplanation,
   generateQuizFromMaterial,
 } from '../services/aiService';
+import {
+  selectQuizQuestions,
+  type QuestionRotationMode,
+} from '../utils/quizEngine';
 
 type QuizStage = 'setup' | 'active' | 'results';
 
@@ -100,6 +104,8 @@ export function QuizzesPage() {
   // Quiz state
   const [stage, setStage] = useState<QuizStage>('setup');
   const [quizLength, setQuizLength] = useState<number>(3);
+  const [rotationMode, setRotationMode] =
+    useState<QuestionRotationMode>('adaptive');
   const [generationLength, setGenerationLength] = useState<number>(3);
   const [confidenceInput, setConfidenceInput] = useState<number>(75);
   const [runQuestions, setRunQuestions] = useState<QuizQuestion[]>([]);
@@ -191,14 +197,16 @@ export function QuizzesPage() {
     }
 
     setQuizError('');
-    // Prioritize newly generated questions alongside sample questions up to requested length
-    const sortedPool = [...availableTopicQuestions].sort((a, b) => {
-      const aGen = a.origin === 'gemini_generated' ? 0 : 1;
-      const bGen = b.origin === 'gemini_generated' ? 0 : 1;
-      return aGen - bGen;
-    });
-    const count = Math.min(quizLength, sortedPool.length);
-    const chosen = sortedPool.slice(0, count);
+    const chosen = selectQuizQuestions(
+      availableTopicQuestions,
+      state.quizAttempts.filter(
+        (attempt) =>
+          attempt.studentId === state.student.id &&
+          attempt.topicId === activeTopic.id
+      ),
+      quizLength,
+      rotationMode
+    );
     setRunQuestions(chosen);
     setCurrentIdx(0);
     setSelectedAnswers({});
@@ -407,6 +415,41 @@ export function QuizzesPage() {
                     </p>
                   </div>
 
+                  {/* Practice Mode - NEW */}
+                  <div>
+                    <label
+                      htmlFor="rotation-mode"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2"
+                    >
+                      Practice Mode
+                    </label>
+
+                    <select
+                      id="rotation-mode"
+                      value={rotationMode}
+                      onChange={(e) =>
+                        setRotationMode(e.target.value as QuestionRotationMode)
+                      }
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm"
+                    >
+                      <option value="adaptive">Adaptive Practice</option>
+                      <option value="unanswered">Unanswered First</option>
+                      <option value="mistakes">Review Mistakes</option>
+                      <option value="random">Random Practice</option>
+                    </select>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                      {rotationMode === 'adaptive'
+                        ? 'Prioritizes new questions and previously missed concepts.'
+                        : rotationMode === 'unanswered'
+                          ? 'Prioritizes questions you have never answered.'
+                          : rotationMode === 'mistakes'
+                            ? 'Prioritizes previously incorrect answers.'
+                            : 'Randomly selects questions from your question bank.'}
+                    </p>
+                  </div>
+
+                  {/* Assessment Length - EXISTING */}
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
                       Assessment Length
