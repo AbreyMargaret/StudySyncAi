@@ -1,0 +1,4 @@
+# Copy this to .env in your StudySyncAi repository. Never commit .env.
+GEMINI_API_KEY=YOUR_OWN_GEMINI_KEY
+GEMINI_MODEL=gemini-3.1-flash-lite
+API_PORT=3000
