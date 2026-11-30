@@ -101,6 +101,46 @@ export function QuizzesPage() {
     [availableTopicQuestions]
   );
 
+
+  const questionCoverage = useMemo(() => {
+    const history = new Map<string, boolean>();
+
+    const attempts = state.quizAttempts
+      .filter(a =>
+        a.studentId === state.student.id &&
+        a.topicId === activeTopic?.id
+      )
+      .sort((a, b) =>
+        Date.parse(a.completedAt) -
+        Date.parse(b.completedAt)
+      );
+
+    for (const attempt of attempts) {
+      for (const answer of attempt.answers) {
+        history.set(answer.questionId, answer.isCorrect);
+      }
+    }
+
+    return {
+      unanswered: availableTopicQuestions.filter(
+        q => !history.has(q.id)
+      ).length,
+
+      correct: availableTopicQuestions.filter(
+        q => history.get(q.id) === true
+      ).length,
+
+      incorrect: availableTopicQuestions.filter(
+        q => history.get(q.id) === false
+      ).length,
+    };
+  }, [
+    state.quizAttempts,
+    state.student.id,
+    activeTopic,
+    availableTopicQuestions,
+  ]);
+
   // Quiz state
   const [stage, setStage] = useState<QuizStage>('setup');
   const [quizLength, setQuizLength] = useState<number>(3);
@@ -136,10 +176,11 @@ export function QuizzesPage() {
 
   const topicMaterials = useMemo(() => {
     if (!activeTopic) return [];
+
     return state.materials.filter(
       (m) =>
         m.subjectId === activeTopic.subjectId &&
-        (!m.topicId || m.topicId === activeTopic.id)
+        m.topicId === activeTopic.id
     );
   }, [state.materials, activeTopic]);
 
@@ -414,6 +455,45 @@ export function QuizzesPage() {
                         'Add a topic in the Learning Library to generate an assessment.'}
                     </p>
                   </div>
+
+
+
+
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-lg border border-slate-700 p-3">
+                      <p className="text-xs text-slate-400">
+                        Never attempted
+                      </p>
+                      <p className="text-xl font-bold text-blue-500">
+                        {questionCoverage.unanswered}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-700 p-3">
+                      <p className="text-xs text-slate-400">
+                        Correct
+                      </p>
+                      <p className="text-xl font-bold text-green-500">
+                        {questionCoverage.correct}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-700 p-3">
+                      <p className="text-xs text-slate-400">
+                        Needs review
+                      </p>
+                      <p className="text-xl font-bold text-amber-500">
+                        {questionCoverage.incorrect}
+                      </p>
+                    </div>
+                  </div>
+
+
+
+
+
+
 
                   {/* Practice Mode - NEW */}
                   <div>
