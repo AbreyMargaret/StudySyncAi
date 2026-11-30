@@ -9,6 +9,10 @@ Developed for the **STEM2Connect AI Hackathon 2026 — Education track**.
 - [Live application](https://studysync-ai-preview.studysync-ai-team.workers.dev/)
 - [Source code](https://github.com/AbreyMargaret/StudySyncAi)
 
+## Project Demonstration
+
+[Watch the StudySync AI Demo](https://vimeo.com/1251181208)
+
 ## Problem and motivation
 
 Students often juggle academic deadlines, large volumes of learning materials, and competing responsibilities. Studying longer does not necessarily mean studying effectively: learners may overlook knowledge gaps, repeatedly practice familiar questions, or struggle to adjust their study plans when circumstances change.
