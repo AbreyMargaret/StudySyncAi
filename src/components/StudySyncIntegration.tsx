@@ -6,14 +6,27 @@ import type { ConfidenceAssessment, QuizAttempt, QuizQuestion, Topic } from '../
 /** These panels use Hania's .panel and .button classes plus a small matching CSS layer. */
 export function TopicManager({ onViewTopic }: { onViewTopic?: (topicId: string) => void } = {}) {
   const {
-    state, addTopic, addMaterial, questionsBank, navigateToQuizForTopic,
-    selectedSubjectId, setSelectedSubjectId,
+    state,
+    addTopic,
+    updateTopic,
+    removeTopic,
+    addMaterial,
+    questionsBank,
+    navigateToQuizForTopic,
+    selectedSubjectId,
+    setSelectedSubjectId,
   } = useStudySync();
   const activeSubjects = state.subjects.filter(s => !s.archivedAt);
   const subjectId = activeSubjects.some(s => s.id === selectedSubjectId)
     ? selectedSubjectId
     : activeSubjects[0]?.id ?? '';
   const [showForm, setShowForm] = useState(false);
+
+  const [editingTopicId, setEditingTopicId] =
+    useState<string | null>(null);
+
+  const [deletingTopicId, setDeletingTopicId] =
+    useState<string | null>(null);
   const [noteTopicId, setNoteTopicId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const topics = state.topics.filter(t => t.subjectId === subjectId);
@@ -40,6 +53,48 @@ export function TopicManager({ onViewTopic }: { onViewTopic?: (topicId: string) 
     });
     setShowForm(false);
     setNotice(`Added topic: ${title}. You can now attach notes or files to it.`);
+  }
+
+  function editTopic(
+    event: FormEvent<HTMLFormElement>,
+    topic: Topic
+  ) {
+    event.preventDefault();
+
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get('title') ?? '').trim();
+
+    if (!title) return;
+
+    if (topics.some(t =>
+      t.id !== topic.id &&
+      t.title.toLowerCase() === title.toLowerCase()
+    )) {
+      setNotice('Another topic already has this title.');
+      return;
+    }
+
+    const concepts = String(data.get('concepts') ?? '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean);
+
+    updateTopic({
+      ...topic,
+      title,
+      summary: String(data.get('summary') ?? '').trim(),
+      keyConcepts: [...new Set(concepts)],
+      difficulty: String(
+        data.get('difficulty')
+      ) as Topic['difficulty'],
+      estimatedStudyMinutes: Math.max(
+        15,
+        Math.min(240, Number(data.get('minutes')) || 30)
+      ),
+    });
+
+    setEditingTopicId(null);
+    setNotice(`Updated topic: ${title}`);
   }
 
   function addNoteForTopic(event: FormEvent<HTMLFormElement>, topic: Topic) {
@@ -109,6 +164,30 @@ export function TopicManager({ onViewTopic }: { onViewTopic?: (topicId: string) 
               </div>
               <p className="lib6-topic-meta">{materialCount} notes/files · {questionCount} quiz questions</p>
               <div className="lib6-topic-actions">
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => {
+                    setEditingTopicId(topic.id);
+                    setDeletingTopicId(null);
+                    setNoteTopicId(null);
+                  }}
+                >
+                  Edit topic
+                </button>
+
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => {
+                    setDeletingTopicId(topic.id);
+                    setEditingTopicId(null);
+                    setNoteTopicId(null);
+                  }}
+                >
+                  Delete topic
+                </button>
+
                 <button className="button secondary" type="button" onClick={() => {setNoteTopicId(noteTopicId === topic.id ? null : topic.id);setNotice('');}}>
                   {noteTopicId === topic.id ? 'Cancel note' : '+ Add note to topic'}
                 </button>
@@ -117,6 +196,129 @@ export function TopicManager({ onViewTopic }: { onViewTopic?: (topicId: string) 
                   {questionCount ? 'Practice quiz' : 'Generate / practice quiz'}
                 </button>
               </div>
+
+
+
+              {editingTopicId === topic.id && (
+                <form
+                  className="ssi-form"
+                  onSubmit={e => editTopic(e, topic)}
+                >
+                  <label className="ssi-label">
+                    Topic title
+                    <input
+                      className="ssi-input"
+                      name="title"
+                      defaultValue={topic.title}
+                      required
+                      maxLength={100}
+                    />
+                  </label>
+
+                  <label className="ssi-label">
+                    Summary
+                    <textarea
+                      className="ssi-input"
+                      name="summary"
+                      defaultValue={topic.summary}
+                      rows={3}
+                    />
+                  </label>
+
+                  <label className="ssi-label">
+                    Key concepts / tags (comma-separated)
+                    <input
+                      className="ssi-input"
+                      name="concepts"
+                      defaultValue={topic.keyConcepts.join(', ')}
+                    />
+                  </label>
+
+                  <label className="ssi-label">
+                    Difficulty
+                    <select
+                      className="ssi-input"
+                      name="difficulty"
+                      defaultValue={topic.difficulty}
+                    >
+                      <option value="introductory">Introductory</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </select>
+                  </label>
+
+                  <label className="ssi-label">
+                    Study minutes
+                    <input
+                      className="ssi-input"
+                      type="number"
+                      name="minutes"
+                      min={15}
+                      max={240}
+                      defaultValue={topic.estimatedStudyMinutes}
+                    />
+                  </label>
+
+                  <div className="lib6-topic-actions">
+                    <button className="button primary" type="submit">
+                      Save changes
+                    </button>
+
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => setEditingTopicId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
+
+
+
+              {deletingTopicId === topic.id && (
+                <div className="lib4-delete-confirm" role="alertdialog" aria-label="Confirm topic deletion">
+                  <h3>Delete {topic.title}?</h3>
+
+                  <p>
+                    This will remove its generated questions,
+                    quiz history and related study records.
+                    Learning materials will remain under the subject.
+                    This action cannot be undone.
+                  </p>
+
+                  <div className="lib6-topic-actions">
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => setDeletingTopicId(null)}
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      className="button primary"
+                      type="button"
+                      onClick={() => {
+                        removeTopic(topic.id);
+                        setDeletingTopicId(null);
+                        setNotice(`Deleted topic: ${topic.title}`);
+                      }}
+                    >
+                      Confirm deletion
+                    </button>
+                  </div>
+                </div>
+              )}
+
+
+
+
+
+
+
               {noteTopicId === topic.id && <form className="lib6-note-form" onSubmit={e => addNoteForTopic(e, topic)}>
                 <p>New note for <strong>{topic.title}</strong>. It will appear under this topic in Notes & Files.</p>
                 <label className="ssi-label">Note title <input className="ssi-input" name="title" maxLength={100} required placeholder="e.g. Chapter 1 — Memory"/></label>

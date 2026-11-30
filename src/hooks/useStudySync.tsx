@@ -88,6 +88,9 @@ interface StudySyncContextValue {
     difficulty: Topic['difficulty'];
     estimatedStudyMinutes: number;
   }) => Topic;
+  
+  updateTopic: (topic: Topic) => void;
+  removeTopic: (topicId: string) => void;
   promoteExtractedTopics: (subjectId: string, titles: string[]) => Topic[];
   addMaterial: (material: LearningMaterial) => void;
   updateMaterial: (material: LearningMaterial) => void;
@@ -354,6 +357,59 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+
+
+  const updateTopic = useCallback((updated: Topic) => {
+    setState((prev) => ({
+      ...prev,
+      topics: prev.topics.map((topic) =>
+        topic.id === updated.id ? updated : topic
+      ),
+      activeStudyPlan: null,
+    }));
+  }, []);
+
+  const removeTopic = useCallback((topicId: string) => {
+    setState((prev) => ({
+      ...prev,
+
+      topics: prev.topics.filter(
+        (topic) => topic.id !== topicId
+      ),
+
+      // Preserve uploaded materials but unassign them
+      materials: prev.materials.map((material) =>
+        material.topicId === topicId
+          ? { ...material, topicId: undefined }
+          : material
+      ),
+
+      generatedQuestions: prev.generatedQuestions.filter(
+        (question) => question.topicId !== topicId
+      ),
+
+      quizAttempts: prev.quizAttempts.filter(
+        (attempt) => attempt.topicId !== topicId
+      ),
+
+      confidenceAssessments: prev.confidenceAssessments.filter(
+        (assessment) => assessment.topicId !== topicId
+      ),
+
+      teachBackHistory: prev.teachBackHistory.filter(
+        (submission) => submission.topicId !== topicId
+      ),
+
+      activeStudyPlan: null,
+    }));
+
+    setSelectedTopicId((id) => id === topicId ? '' : id);
+  }, []);
+
+
+
+  
 
   const promoteExtractedTopics = useCallback(
     (subjectId: string, titles: string[]) => {
@@ -651,6 +707,8 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     updateSubject,
     removeSubject,
     addTopic,
+    updateTopic,
+    removeTopic,
     promoteExtractedTopics,
     addMaterial,
     updateMaterial,
