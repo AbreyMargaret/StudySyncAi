@@ -18,6 +18,7 @@ import {
   SAMPLE_SUBJECTS,
   SAMPLE_TOPICS,
   SAMPLE_WELLNESS_CHECKIN,
+  SAMPLE_QUESTIONS,
 } from '../data/sampleData';
 
 const STORAGE_KEY = 'studysync_ai_workspace_v1';
@@ -151,3 +152,93 @@ export function resetWorkspaceToDemo(
   saveWorkspaceState(fresh);
   return fresh;
 }
+
+
+
+const WORKSPACE_TOKEN_KEY = 'studysync_workspace_token';
+
+function getWorkspaceToken(): string {
+  const existing = localStorage.getItem(WORKSPACE_TOKEN_KEY);
+
+  if (existing && /^[a-f0-9]{64}$/.test(existing)) {
+    return existing;
+  }
+
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+
+  const token = Array.from(bytes)
+    .map(byte => byte.toString(16).padStart(2, '0'))
+    .join('');
+
+  localStorage.setItem(WORKSPACE_TOKEN_KEY, token);
+
+  return token;
+}
+
+
+
+
+
+let syncQueue: Promise<void> = Promise.resolve();
+
+export function syncQuizDataToD1(
+  state: PersistedWorkspaceState
+): Promise<void> {
+  const task = async () => {
+    const validTopics = new Set(
+      state.topics.map(topic => topic.id)
+    );
+
+    const questions = Array.from(
+      new Map(
+        [
+          ...SAMPLE_QUESTIONS,
+          ...state.generatedQuestions,
+        ]
+          .filter(q => validTopics.has(q.topicId))
+          .map(q => [q.id, q])
+      ).values()
+    ).map(({ sourceQuote, ...question }) => question);
+
+    const questionIds = new Set(
+      questions.map(question => question.id)
+    );
+
+    const attempts = state.quizAttempts.filter(
+      attempt =>
+        validTopics.has(attempt.topicId) &&
+        attempt.answers.every(
+          answer => questionIds.has(answer.questionId)
+        )
+    );
+
+    const response = await fetch('/api/workspace/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Workspace-Token': getWorkspaceToken(),
+      },
+      body: JSON.stringify({
+        questions,
+        attempts,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `D1 synchronization failed: ${response.status}`
+      );
+    }
+
+    console.info(
+      'StudySync D1 sync:',
+      await response.json()
+    );
+  };
+
+  const next = syncQueue.catch(() => { }).then(task);
+  syncQueue = next;
+
+  return next;
+}
+

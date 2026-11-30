@@ -27,6 +27,7 @@ import {
   PersistedWorkspaceState,
   resetWorkspaceToDemo,
   saveWorkspaceState,
+  syncQuizDataToD1,
 } from '../services/storageService';
 import {
   aggregateTopicPerformance,
@@ -159,6 +160,21 @@ export function StudySyncProvider({ children }: { children: React.ReactNode }) {
     const saved = saveWorkspaceState(state);
     setStorageQuotaWarning(!saved);
   }, [state]);
+
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      syncQuizDataToD1(state).catch(error => {
+        console.warn('D1 sync unavailable:', error);
+      });
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    state.topics,
+    state.generatedQuestions,
+    state.quizAttempts,
+  ]);
 
   // Probe backend health on mount
   useEffect(() => {

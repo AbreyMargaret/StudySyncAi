@@ -127,6 +127,151 @@ async function startServer() {
   });
 
 
+
+  app.post('/api/workspace/sync', standardJson, async (req, res) => {
+    if (!db) {
+      return res.status(503).json({
+        error: 'D1 database unavailable',
+      });
+    }
+
+    const token = req.get('X-Workspace-Token') ?? '';
+
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      return res.status(401).json({
+        error: 'Invalid workspace credential',
+      });
+    }
+
+    const { questions, attempts } = req.body ?? {};
+
+    if (
+      !Array.isArray(questions) ||
+      !Array.isArray(attempts) ||
+      questions.length > 300 ||
+      attempts.length > 300
+    ) {
+      return res.status(400).json({
+        error: 'Invalid workspace data or demo limit exceeded',
+      });
+    }
+
+    try {
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(token)
+      );
+
+      const workspaceId = Array.from(new Uint8Array(digest))
+        .map(byte => byte.toString(16).padStart(2, '0'))
+        .join('');
+
+      const questionJson = JSON.stringify(questions);
+      const attemptJson = JSON.stringify(attempts);
+
+      if (
+        new TextEncoder().encode(
+          questionJson + attemptJson
+        ).length > 500_000
+      ) {
+        return res.status(413).json({
+          error: 'Workspace sync payload too large',
+        });
+      }
+
+      await db.batch([
+        db.prepare(`
+        INSERT OR IGNORE INTO workspaces (id)
+        VALUES (?)
+      `).bind(workspaceId),
+
+        db.prepare(`
+        DELETE FROM question_attempts WHERE workspace_id = ?
+      `).bind(workspaceId),
+
+        db.prepare(`
+        DELETE FROM quiz_attempts WHERE workspace_id = ?
+      `).bind(workspaceId),
+
+        db.prepare(`
+        DELETE FROM questions WHERE workspace_id = ?
+      `).bind(workspaceId),
+
+        db.prepare(`
+        INSERT INTO questions (
+          workspace_id, id, subject_id, topic_id,
+          prompt, options, correct_index, explanation,
+          difficulty, origin, source_material_id
+        )
+        SELECT
+          ?,
+          json_extract(value, '$.id'),
+          json_extract(value, '$.subjectId'),
+          json_extract(value, '$.topicId'),
+          json_extract(value, '$.prompt'),
+          json_extract(value, '$.options'),
+          json_extract(value, '$.correctIndex'),
+          json_extract(value, '$.explanation'),
+          json_extract(value, '$.difficulty'),
+          json_extract(value, '$.origin'),
+          json_extract(value, '$.sourceMaterialId')
+        FROM json_each(?)
+      `).bind(workspaceId, questionJson),
+
+        db.prepare(`
+        INSERT INTO quiz_attempts (
+          workspace_id, id, subject_id, topic_id,
+          score, total_questions, accuracy_percent,
+          reported_confidence, completed_at,
+          duration_seconds
+        )
+        SELECT
+          ?,
+          json_extract(value, '$.id'),
+          json_extract(value, '$.subjectId'),
+          json_extract(value, '$.topicId'),
+          json_extract(value, '$.score'),
+          json_extract(value, '$.totalQuestions'),
+          json_extract(value, '$.accuracyPercent'),
+          json_extract(value, '$.reportedConfidence'),
+          json_extract(value, '$.completedAt'),
+          json_extract(value, '$.durationSeconds')
+        FROM json_each(?)
+      `).bind(workspaceId, attemptJson),
+
+        db.prepare(`
+        INSERT INTO question_attempts (
+          workspace_id, attempt_id, question_id,
+          selected_index, is_correct, answered_at
+        )
+        SELECT
+          ?,
+          json_extract(attempt.value, '$.id'),
+          json_extract(answer.value, '$.questionId'),
+          json_extract(answer.value, '$.selectedIndex'),
+          json_extract(answer.value, '$.isCorrect'),
+          json_extract(attempt.value, '$.completedAt')
+        FROM json_each(?) AS attempt,
+        json_each(attempt.value, '$.answers') AS answer
+      `).bind(workspaceId, attemptJson),
+      ]);
+
+      return res.json({
+        status: 'ok',
+        questionsSaved: questions.length,
+        attemptsSaved: attempts.length,
+      });
+    } catch (error) {
+      console.error('D1 workspace sync failed:', error);
+
+      return res.status(500).json({
+        error: 'Database synchronization failed',
+      });
+    }
+  });
+
+
+
   app.post('/api/ai/teach-back', standardJson, async (req, res) => {
     if (!checkRateLimit(req, res)) return;
     if (!ai) {
